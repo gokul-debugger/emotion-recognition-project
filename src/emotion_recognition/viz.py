@@ -7,12 +7,19 @@ COLORS = {"angry": (0, 0, 220), "disgust": (0, 140, 60), "fear": (180, 0, 140), 
           "neutral": (200, 200, 200), "sad": (220, 120, 0), "surprise": (255, 180, 0)}
 
 
-def draw(frame: np.ndarray, readings) -> np.ndarray:
+def draw(frame: np.ndarray, readings, overlays=None) -> np.ndarray:
+    """overlays: optional OverlayManager; if given, an animation replaces each face's rectangle."""
     out = frame.copy()
+    if overlays is not None:
+        overlays.prune({r.track_id for r in readings})
     for r in readings:
         x, y, w, h = r.box
         c = COLORS[r.label]
-        cv2.rectangle(out, (x, y), (x + w, y + h), c, 2)
+        if overlays is not None:
+            from .overlay import composite
+            composite(out, r.box, overlays.frame_for(r.track_id, r.label))
+        else:
+            cv2.rectangle(out, (x, y), (x + w, y + h), c, 2)
         txt = f"{r.label} {r.probs[EMOTIONS.index(r.label)]:.0%}"
         if r.track_id >= 0:
             txt = f"#{r.track_id} " + txt

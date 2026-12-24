@@ -13,6 +13,13 @@ from .pipeline import EmotionAnalyzer
 from .viz import draw
 
 
+def _overlays(a):
+    if getattr(a, "overlays", None) is None:
+        return None
+    from .overlay import OverlayLibrary, OverlayManager
+    return OverlayManager(OverlayLibrary(a.overlays))
+
+
 def _analyzer(a) -> EmotionAnalyzer:
     from .detect import make_detector
     return EmotionAnalyzer(detector=make_detector(getattr(a, "yunet", None)), method=a.method)
@@ -22,6 +29,8 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="emotion-recognition", description="Fused, tracked, smoothed face emotion recognition.")
     sub = p.add_subparsers(dest="cmd", required=True)
     common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--overlays", nargs="?", const="overlays", default=None, metavar="DIR",
+                        help="draw an animation over each face that restarts on every emotion change; optional folder of your own GIFs (default ./overlays, else built-in cartoon)")
     common.add_argument("--method", choices=["geometric", "mean"], default="geometric")
     common.add_argument("--yunet", help="path to the YuNet .onnx face detector (default: ./weights/face_detection_yunet_2023mar.onnx)")
 
@@ -45,6 +54,7 @@ def main(argv=None) -> int:
         return 0
 
     an = _analyzer(a)
+    ov = _overlays(a)
     if a.cmd == "image":
         img = cv2.imread(a.path)
         if img is None:
@@ -58,7 +68,7 @@ def main(argv=None) -> int:
             print("no face found")
         if a.output:
             Path(a.output).parent.mkdir(parents=True, exist_ok=True)
-            cv2.imwrite(a.output, draw(img, rs))
+            cv2.imwrite(a.output, draw(img, rs, _overlays(a)))
         return 0
 
     if a.cmd == "video":
@@ -81,7 +91,7 @@ def main(argv=None) -> int:
                 for r in rs:
                     cw.writerow([n, f"{n / fps:.2f}", r.track_id, r.label, *[f"{x:.3f}" for x in r.probs],
                                  "" if r.valence is None else f"{r.valence:.3f}", "" if r.arousal is None else f"{r.arousal:.3f}"])
-                wr.write(draw(f, rs)); n += 1
+                wr.write(draw(f, rs, ov)); n += 1
         wr.release()
         print(f"{n} frames -> {a.output}, {a.csv}")
         return 0
@@ -93,7 +103,7 @@ def main(argv=None) -> int:
         ok, f = cap.read()
         if not ok:
             break
-        cv2.imshow("emotion recognition (q to quit)", draw(f, an.analyze_frame(f)))
+        cv2.imshow("emotion recognition (q to quit)", draw(f, an.analyze_frame(f), ov))
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
     cap.release(); cv2.destroyAllWindows()

@@ -59,6 +59,24 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 calibration, weight sensitivity, speed, smoothing) with outputs saved. To re-run it, set `RAFDB_TEST_DIR` to a RAF-DB
 style test folder (subfolders `1`..`7`).
 
+## Animated overlays
+
+`--overlays` replaces each face's box with an animation that restarts every time that face's emotion label changes
+(works for `image`, `video` and `webcam`). No artwork is bundled. Without any files it draws a built-in cartoon face.
+To use your own GIFs, put them in an `overlays/` folder (Git-ignored), named by emotion:
+
+```
+overlays/angry.gif  disgust.gif  fear.gif  happy.gif  neutral.gif  sad.gif  surprise.gif
+overlays/default.gif        # optional, used for any emotion without its own file
+```
+
+A subfolder per emotion (`overlays/happy/*.gif`) also works; the first file in sorted order is used. Only use GIFs you
+own or are licensed to use. GIFs with transparent backgrounds look best.
+
+```bash
+.venv/bin/emotion-recognition webcam --overlays
+```
+
 ## Dataset
 
 Evaluation uses the RAF-DB test split (3,068 aligned face images, 7 classes; `happy` is 39% of it, `fear` 2.4%).
