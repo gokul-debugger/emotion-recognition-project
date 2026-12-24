@@ -59,6 +59,17 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 calibration, weight sensitivity, speed, smoothing) with outputs saved. To re-run it, set `RAFDB_TEST_DIR` to a RAF-DB
 style test folder (subfolders `1`..`7`).
 
+## Robustness for live use
+
+- **Detection:** YuNet runs on a downscaled frame; if it finds nothing it retries once on a brightness-corrected copy
+  with a lower score threshold (helps dark or backlit rooms). The corrected copy is used for detection only.
+- **Turned faces:** from YuNet's landmarks the head turn is estimated (nose offset from the eye midpoint, in
+  inter-eye distances). Faces turned beyond `--max-yaw` (default 0.45) are tracked but not classified; they keep their
+  last label, are marked as held, and a never-seen turned face shows "turn to face the camera". The threshold is a
+  starting value and has not been calibrated on a labelled set.
+- **Tracking:** a face keeps its identity through dropouts of up to 30 frames, and is re-attached by position when it
+  reappears without box overlap.
+
 ## Animated overlays
 
 `--overlays` replaces each face's box with an animation that restarts every time that face's emotion label changes

@@ -39,7 +39,7 @@ class FaceTracker:
                  probability exceeds the shown label's by this margin (hysteresis).
     """
 
-    def __init__(self, iou_threshold: float = 0.3, max_missing: int = 10,
+    def __init__(self, iou_threshold: float = 0.25, max_missing: int = 30,
                  alpha: float = 0.4, switch_margin: float = 0.08):
         self.iou_threshold, self.max_missing = iou_threshold, max_missing
         self.alpha, self.switch_margin = alpha, switch_margin
@@ -58,12 +58,33 @@ class FaceTracker:
                 continue
             ids[j] = tid
             used.add(tid)
+        # Re-attach faces that moved too far for any overlap (fast motion, a dropout): nearest lost track by centre.
+        for j, b in sorted(enumerate(boxes), key=lambda t: -t[1][2] * t[1][3]):
+            if ids[j] is not None:
+                continue
+            cx, cy = b[0] + b[2] / 2, b[1] + b[3] / 2
+            best, bd = None, 1.2 * max(b[2], b[3])
+            for tid, t in self.tracks.items():
+                if tid in used or t.missing == 0:
+                    continue
+                d = ((t.box[0] + t.box[2] / 2 - cx) ** 2 + (t.box[1] + t.box[3] / 2 - cy) ** 2) ** 0.5
+                if d < bd:
+                    best, bd = tid, d
+            if best is not None:
+                ids[j] = best
+                used.add(best)
         for tid in list(self.tracks):
             if tid not in used:
                 self.tracks[tid].missing += 1
                 if self.tracks[tid].missing > self.max_missing:
                     del self.tracks[tid]
         return ids
+
+    def touch(self, box, track_id: int) -> Track:
+        """Keep a track alive and move its box without changing its emotion (used when a face is seen but not classified)."""
+        t = self.tracks[track_id]
+        t.box, t.missing = tuple(box), 0
+        return t
 
     def update(self, box, track_id: Optional[int], probs: np.ndarray, va=None) -> Track:
         probs = np.asarray(probs, dtype=np.float64)

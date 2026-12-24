@@ -28,7 +28,7 @@ def _overlays(a):
 
 def _analyzer(a) -> EmotionAnalyzer:
     from .detect import make_detector
-    return EmotionAnalyzer(detector=make_detector(getattr(a, "yunet", None)), method=a.method)
+    return EmotionAnalyzer(detector=make_detector(getattr(a, "yunet", None)), method=a.method, max_yaw=a.max_yaw)
 
 
 def main(argv=None) -> int:
@@ -37,6 +37,8 @@ def main(argv=None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--overlays", nargs="?", const="overlays", default=None, metavar="DIR",
                         help="draw an animation over each face that restarts on every emotion change; optional folder of your own GIFs (default ./overlays, else built-in cartoon)")
+    common.add_argument("--max-yaw", type=float, default=0.45,
+                        help="faces turned more than this (nose offset in eye-distances; ~0 frontal) are not classified")
     common.add_argument("--method", choices=["geometric", "mean"], default="geometric")
     common.add_argument("--yunet", help="path to the YuNet .onnx face detector (default: ./weights/face_detection_yunet_2023mar.onnx)")
 
@@ -67,9 +69,11 @@ def main(argv=None) -> int:
             print(f"error: cannot read {a.path}", file=sys.stderr); return 2
         rs = an.analyze_frame(img, aligned=a.aligned)
         for r in rs:
+            if r.label is None:
+                print("face turned away; not classified"); continue
             top = sorted(zip(EMOTIONS, r.probs), key=lambda t: -t[1])[:3]
             va = "" if r.valence is None else f"  valence={r.valence:+.2f} arousal={r.arousal:+.2f}"
-            print(f"{r.label}  agreement={r.raw.agreement:.2f}  " + ", ".join(f"{k} {v:.2f}" for k, v in top) + va)
+            print(f"{r.label}  agreement={'-' if r.raw is None else format(r.raw.agreement, '.2f')}  " + ", ".join(f"{k} {v:.2f}" for k, v in top) + va)
         if not rs:
             print("no face found")
         if a.output:
@@ -95,6 +99,8 @@ def main(argv=None) -> int:
                     break
                 rs = an.analyze_frame(f)
                 for r in rs:
+                    if r.label is None:
+                        continue
                     cw.writerow([n, f"{n / fps:.2f}", r.track_id, r.label, *[f"{x:.3f}" for x in r.probs],
                                  "" if r.valence is None else f"{r.valence:.3f}", "" if r.arousal is None else f"{r.arousal:.3f}"])
                 wr.write(draw(f, rs, ov)); n += 1

@@ -14,13 +14,17 @@ def draw(frame: np.ndarray, readings, overlays=None) -> np.ndarray:
         overlays.prune({r.track_id for r in readings})
     for r in readings:
         x, y, w, h = r.box
+        if r.label is None:  # turned face with nothing to hold: grey box and a hint, no classification
+            cv2.rectangle(out, (x, y), (x + w, y + h), (128, 128, 128), 2)
+            cv2.putText(out, "turn to face the camera", (x, max(y - 8, 16)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (200, 200, 200), 1, cv2.LINE_AA)
+            continue
         c = COLORS[r.label]
         if overlays is not None:
             from .overlay import composite
             composite(out, r.box, overlays.frame_for(r.track_id, r.label))
         else:
             cv2.rectangle(out, (x, y), (x + w, y + h), c, 2)
-        txt = f"{r.label} {r.probs[EMOTIONS.index(r.label)]:.0%}"
+        txt = f"{r.label} {r.probs[EMOTIONS.index(r.label)]:.0%}" + ("" if r.reliable else " (held, face turned)")
         if r.track_id >= 0:
             txt = f"#{r.track_id} " + txt
         cv2.rectangle(out, (x, max(y - 22, 0)), (x + 10 + 9 * len(txt), max(y, 22)), c, -1)
