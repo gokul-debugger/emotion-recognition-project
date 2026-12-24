@@ -101,10 +101,29 @@ def test_dashboard_app_renders_and_runs_a_loop_with_fakes(monkeypatch):
     monkeypatch.setattr(detect, "make_detector", lambda *a, **k: object())
     app = str(Path(core.__file__).with_name("app.py"))
     at = streamlit_testing.AppTest.from_file(app, default_timeout=60).run()
-    assert not at.exception and at.sidebar.metric[0].value == "-"           # idle: nothing running, no camera opened
+    assert not at.exception and any("No face" in m.value for m in at.sidebar.markdown)   # idle: nothing running, no camera opened
     at.sidebar.toggle[0].set_value(True).run()
     assert not at.exception
-    assert at.sidebar.metric[0].value == "happy"
-    bars = {p.text.split()[0]: p.value for p in at.sidebar.get("progress")}
-    assert bars == {"Valence": 70, "Arousal": 80}          # +0.40 -> 70%, +0.60 -> 80% of the -1..1 range
+    side = " ".join(m.value for m in at.sidebar.markdown)
+    assert "happy" in side and "Valence</b> +0.40" in side and "Arousal</b> +0.60" in side
+    assert "left:calc(70.0%" in side and "left:calc(80.0%" in side          # +0.40 -> 70%, +0.60 -> 80% along the gradient
+    main = " ".join(m.value for m in at.main.markdown)
+    assert "pfill" in main and "FPS" in main and "Models agree" in main
     assert any("End of video" in i.value for i in at.info)
+
+
+def test_colour_helpers_html():
+    from emotion_recognition.dashboard.core import (CSS, chips_html, gradient_bar_html, hero_html, prob_bars_html)
+    h = hero_html("happy", 0.88, "held, face turned")
+    assert "happy" in h and "88% confident" in h and "held, face turned" in h and hex_color("happy") in h and "😄" in h
+    assert "No face" in hero_html(None)
+    g = gradient_bar_html(-1.0, "Valence", "negative", "positive", "linear-gradient(red,blue)")
+    assert "left:calc(0.0%" in g and "-1.00" in g
+    assert "left:calc(100.0%" in gradient_bar_html(5.0, "A", "l", "r", "x")          # clipped to the bar
+    assert "opacity:.35" in gradient_bar_html(None, "Valence", "l", "r", "x")
+    probs = np.array([0.1, 0.05, 0.05, 0.05, 0.6, 0.05, 0.05, 0.05])
+    b = prob_bars_html(LABELS8, probs)
+    assert b.count('class="prow"') == 8 and "width:60.0%" in b and b.count("box-shadow") == 1   # only the top row glows
+    c = chips_html(29.6, 2, 0.667)
+    assert ">30<" in c and ">2<" in c and "67%" in c and "-" in chips_html(1, 0, None)
+    assert "<style>" in CSS and "</style>" in CSS

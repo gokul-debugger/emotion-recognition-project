@@ -69,9 +69,10 @@ def main(argv=None) -> int:
         if importlib.util.find_spec("streamlit") is None:
             print('error: Streamlit is not installed. Run: pip install -e ".[dashboard]"', file=sys.stderr)
             return 2
+        from .dashboard.core import THEME_FLAGS
         app = Path(__file__).parent / "dashboard" / "app.py"
         return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), "--server.address", "127.0.0.1",
-                                "--server.port", str(a.port), "--browser.gatherUsageStats", "false"])
+                                "--server.port", str(a.port), "--browser.gatherUsageStats", "false", *THEME_FLAGS])
 
     an = _analyzer(a)
     ov = _overlays(a)

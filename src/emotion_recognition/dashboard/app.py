@@ -11,14 +11,17 @@ import cv2
 import pandas as pd
 import streamlit as st
 
-from emotion_recognition.dashboard.core import FrameSource, History, hex_color, process_frame, render_va_map
+from emotion_recognition.dashboard.core import (AROUSAL_GRADIENT, CSS, VALENCE_GRADIENT, FrameSource, History, chips_html,
+                                                 gradient_bar_html, hero_html, hex_color, prob_bars_html, process_frame,
+                                                 render_va_map)
 from emotion_recognition.detect import make_detector
 from emotion_recognition.overlay import OverlayLibrary, OverlayManager
 from emotion_recognition.pipeline import EmotionAnalyzer
 from emotion_recognition.track import FaceTracker
 from emotion_recognition.viz import COLORS
 
-st.set_page_config(page_title="Emotion recognition", page_icon=":material/mood:", layout="wide")
+st.set_page_config(page_title="Emotion recognition", page_icon="🎭", layout="wide")
+st.markdown(CSS, unsafe_allow_html=True)
 
 
 @st.cache_resource(show_spinner="Loading the models (first run only)...")
@@ -28,7 +31,7 @@ def load_analyzer(contempt: bool, method: str, max_yaw: float) -> EmotionAnalyze
 
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
-    st.title("Emotion recognition")
+    st.markdown('<div class="title">🎭 Emotion recognition</div>', unsafe_allow_html=True)
     run = st.toggle("Run", value=False, help="Starts the camera (or the video) and the live analysis.")
     source = st.radio("Source", ["Webcam", "Video file"], horizontal=True)
     cam_index = st.number_input("Camera index", 0, 9, 0) if source == "Webcam" else 0
@@ -57,17 +60,16 @@ video_ph = video_col.empty()
 with prob_col:
     st.markdown("**Probabilities (largest face)**")
     prob_ph = st.empty()
-    m1, m2, m3 = st.columns(3)
-    fps_ph, faces_ph, agree_ph = m1.empty(), m2.empty(), m3.empty()
+    chips_ph = st.empty()
     status_ph = st.empty()
 st.markdown("**Timeline (last ~10 seconds)**")
 timeline_ph = st.empty()
 
 
 def show_idle():
-    label_ph.metric("Emotion", "-")
-    val_ph.progress(0.5, text="Valence -")
-    aro_ph.progress(0.5, text="Arousal -")
+    label_ph.markdown(hero_html(None), unsafe_allow_html=True)
+    val_ph.markdown(gradient_bar_html(None, "Valence", "negative", "positive", VALENCE_GRADIENT), unsafe_allow_html=True)
+    aro_ph.markdown(gradient_bar_html(None, "Arousal", "calm", "intense", AROUSAL_GRADIENT), unsafe_allow_html=True)
     map_ph.image(render_va_map(None, None), width="stretch")
     video_ph.info("Switch **Run** on in the sidebar to start." if not run else "Waiting for the video...")
 
@@ -116,21 +118,23 @@ try:
         now = time.time(); fps = 0.9 * fps + 0.1 / max(now - last, 1e-6) if n else 0.0; last = now
         p = ui.primary
         if p is None:
-            label_ph.metric("Emotion", "no face")
-            val_ph.progress(0.5, text="Valence -"); aro_ph.progress(0.5, text="Arousal -")
+            label_ph.markdown(hero_html(None), unsafe_allow_html=True)
+            val_ph.markdown(gradient_bar_html(None, "Valence", "negative", "positive", VALENCE_GRADIENT), unsafe_allow_html=True)
+            aro_ph.markdown(gradient_bar_html(None, "Arousal", "calm", "intense", AROUSAL_GRADIENT), unsafe_allow_html=True)
             map_ph.image(render_va_map(None, None, list(trail)), width="stretch")
         else:
-            label_ph.metric("Emotion", p.label + ("" if p.reliable else " (held, face turned)"))
+            label_ph.markdown(hero_html(p.label, float(p.probs[ui.labels.index(p.label)]),
+                                        "" if p.reliable else "held, face turned"), unsafe_allow_html=True)
             if p.valence is not None:
-                val_ph.progress(float((min(max(p.valence, -1), 1) + 1) / 2), text=f"Valence {p.valence:+.2f}  (negative <-> positive)")
-                aro_ph.progress(float((min(max(p.arousal, -1), 1) + 1) / 2), text=f"Arousal {p.arousal:+.2f}  (calm <-> intense)")
+                val_ph.markdown(gradient_bar_html(p.valence, "Valence", "negative", "positive", VALENCE_GRADIENT), unsafe_allow_html=True)
+                aro_ph.markdown(gradient_bar_html(p.arousal, "Arousal", "calm", "intense", AROUSAL_GRADIENT), unsafe_allow_html=True)
             map_ph.image(render_va_map(p.valence, p.arousal, list(trail), COLORS[p.label]), width="stretch")
         if n % 4 == 0:
             if p is not None:
-                prob_ph.bar_chart(pd.DataFrame({"probability": p.probs}, index=ui.labels), horizontal=True, height=260)
-            timeline_ph.line_chart(pd.DataFrame(history.columns()), color=chart_colors, height=220)
-            fps_ph.metric("FPS", f"{fps:.0f}"); faces_ph.metric("Faces", ui.n_faces)
-            agree_ph.metric("Models agree", "-" if p is None or p.raw is None else f"{p.raw.agreement:.0%}")
+                prob_ph.markdown(prob_bars_html(ui.labels, p.probs), unsafe_allow_html=True)
+            timeline_ph.area_chart(pd.DataFrame(history.columns()).fillna(0.0), color=chart_colors, height=240)
+            chips_ph.markdown(chips_html(fps, ui.n_faces, None if p is None or p.raw is None else p.raw.agreement),
+                              unsafe_allow_html=True)
             status_ph.caption("" if p is None or p.reliable else "Face turned away: showing the last reliable reading.")
         n += 1
 finally:
