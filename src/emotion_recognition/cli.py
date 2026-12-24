@@ -71,8 +71,12 @@ def main(argv=None) -> int:
             return 2
         from .dashboard.core import THEME_FLAGS
         app = Path(__file__).parent / "dashboard" / "app.py"
-        return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), "--server.address", "127.0.0.1",
-                                "--server.port", str(a.port), "--browser.gatherUsageStats", "false", *THEME_FLAGS])
+        try:
+            return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), "--server.address", "127.0.0.1",
+                                    "--server.port", str(a.port), "--browser.gatherUsageStats", "false", *THEME_FLAGS])
+        except KeyboardInterrupt:  # Ctrl+C is the normal way to stop the dashboard
+            print("\nDashboard stopped.", file=sys.stderr)
+            return 130
 
     an = _analyzer(a)
     ov = _overlays(a)

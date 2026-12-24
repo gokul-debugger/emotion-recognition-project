@@ -127,3 +127,17 @@ def test_colour_helpers_html():
     c = chips_html(29.6, 2, 0.667)
     assert ">30<" in c and ">2<" in c and "67%" in c and "-" in chips_html(1, 0, None)
     assert "<style>" in CSS and "</style>" in CSS
+
+
+def test_dashboard_launcher_exits_quietly_on_ctrl_c(monkeypatch, capsys):
+    import subprocess
+    from emotion_recognition import cli
+    seen = {}
+    def fake_call(cmd, *a, **k):
+        seen["cmd"] = cmd; raise KeyboardInterrupt
+    monkeypatch.setattr(subprocess, "call", fake_call)
+    assert cli.main(["dashboard", "--port", "8123"]) == 130
+    cmd = seen["cmd"]
+    assert "--server.address" in cmd and cmd[cmd.index("--server.address") + 1] == "127.0.0.1"   # local only
+    assert cmd[cmd.index("--browser.gatherUsageStats") + 1] == "false" and "8123" in cmd
+    assert "Dashboard stopped." in capsys.readouterr().err
