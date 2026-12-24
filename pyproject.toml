@@ -9,6 +9,7 @@ dependencies = ["numpy", "opencv-python", "emotiefflib", "pillow"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+dashboard = ["streamlit"]
 
 [project.scripts]
 emotion-recognition = "emotion_recognition.cli:main"

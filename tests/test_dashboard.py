@@ -1,0 +1,110 @@
+from collections import deque
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+
+from emotion_recognition.dashboard.core import FrameSource, History, hex_color, primary_face, process_frame, render_va_map
+from emotion_recognition.labels import LABELS8
+from emotion_recognition.pipeline import FaceReading
+
+
+def reading(label="happy", box=(10, 10, 50, 50), v=0.5, a=-0.2, reliable=True, n=8):
+    probs = np.full(n, 0.02); probs[LABELS8.index(label) if n == 8 else 3] = 0.9
+    return FaceReading(0, box, label, probs / probs.sum(), None, v, a, reliable)
+
+
+def test_history_window_and_columns():
+    h = History(["a", "b"], maxlen=3)
+    assert h.columns() == {"a": [], "b": []}
+    for i in range(5):
+        h.add(np.array([i, 1 - i]) if i != 2 else None)
+    cols = h.columns()
+    assert len(cols["a"]) == 3 and np.isnan(cols["a"][0]) and cols["a"][1:] == [3.0, 4.0]
+
+
+def test_primary_face_picks_largest_labelled():
+    small, big = reading(box=(0, 0, 20, 20)), reading("sad", box=(0, 0, 60, 60))
+    unlabeled = FaceReading(-1, (0, 0, 200, 200), None, None, None, None, None, False)
+    assert primary_face([small, big, unlabeled]) is big and primary_face([unlabeled]) is None and primary_face([]) is None
+
+
+def test_va_map_point_lands_in_the_right_quadrant():
+    size = 240
+    colour = (0, 255, 0)  # BGR green; the map is RGB
+    for v, a, quad in [(0.8, 0.8, "tr"), (-0.8, 0.8, "tl"), (-0.8, -0.8, "bl"), (0.8, -0.8, "br")]:
+        img = render_va_map(v, a, color_bgr=colour, size=size)
+        ys, xs = np.where((img[..., 1] == 255) & (img[..., 0] == 0) & (img[..., 2] == 0))
+        assert len(xs) > 20, quad
+        cx, cy = xs.mean(), ys.mean()
+        assert (cx > size / 2) == (v > 0) and (cy < size / 2) == (a > 0), quad
+    assert render_va_map(None, None).shape == (240, 240, 3)
+    render_va_map(9, -9, trail=[(0, 0), (1, 1), (5, -5)])  # out-of-range values must not raise
+
+
+def test_hex_color():
+    assert hex_color("happy") == "#ffd73c" or hex_color("happy").startswith("#")
+    assert all(len(hex_color(l)) == 7 for l in LABELS8)
+
+
+def test_frame_source_reads_a_video_file_then_none(tmp_path):
+    p = str(tmp_path / "t.mp4")
+    w = cv2.VideoWriter(p, cv2.VideoWriter_fourcc(*"mp4v"), 10, (64, 48))
+    for i in range(5): w.write(np.full((48, 64, 3), i * 40, np.uint8))
+    w.release()
+    s = FrameSource(path=p)
+    assert s.ok
+    n = 0
+    while s.read() is not None:
+        n += 1
+    assert n == 5
+    s.release()
+    assert not FrameSource(path=str(tmp_path / "missing.mp4")).ok
+
+
+class FakeAnalyzer:
+    labels = LABELS8
+    def __init__(self, readings): self.r = readings
+    def analyze_frame(self, frame): return self.r
+
+
+def test_process_frame_updates_history_trail_and_skips_held_points():
+    frame = np.zeros((120, 160, 3), np.uint8); h, t = History(LABELS8), deque(maxlen=5)
+    ui = process_frame(frame, FakeAnalyzer([reading()]), None, h, t)
+    assert ui.n_faces == 1 and ui.primary.label == "happy" and len(h.rows) == 1 and list(t) == [(0.5, -0.2)]
+    process_frame(frame, FakeAnalyzer([reading(reliable=False)]), None, h, t)   # held reading: not added to the trail
+    process_frame(frame, FakeAnalyzer([]), None, h, t)                          # no face: history gets a gap
+    assert len(t) == 1 and len(h.rows) == 3 and np.isnan(h.rows[-1]).all()
+
+
+def test_dashboard_app_renders_and_runs_a_loop_with_fakes(monkeypatch):
+    streamlit_testing = pytest.importorskip("streamlit.testing.v1")
+    import emotion_recognition.dashboard.core as core
+    import emotion_recognition.detect as detect
+    import emotion_recognition.pipeline as pipeline
+
+    class FakeSource:
+        def __init__(self, camera=None, path=None): self.n = 0; self.ok = True
+        def read(self):
+            self.n += 1
+            return np.zeros((90, 120, 3), np.uint8) if self.n <= 6 else None
+        def release(self): pass
+
+    class FakeEA:
+        labels = LABELS8
+        def __init__(self, **kw): self.tracker = None
+        def analyze_frame(self, frame): return [reading(v=0.4, a=0.6)]
+
+    monkeypatch.setattr(core, "FrameSource", FakeSource)
+    monkeypatch.setattr(pipeline, "EmotionAnalyzer", FakeEA)
+    monkeypatch.setattr(detect, "make_detector", lambda *a, **k: object())
+    app = str(Path(core.__file__).with_name("app.py"))
+    at = streamlit_testing.AppTest.from_file(app, default_timeout=60).run()
+    assert not at.exception and at.sidebar.metric[0].value == "-"           # idle: nothing running, no camera opened
+    at.sidebar.toggle[0].set_value(True).run()
+    assert not at.exception
+    assert at.sidebar.metric[0].value == "happy"
+    bars = {p.text.split()[0]: p.value for p in at.sidebar.get("progress")}
+    assert bars == {"Valence": 70, "Arousal": 80}          # +0.40 -> 70%, +0.60 -> 80% of the -1..1 range
+    assert any("End of video" in i.value for i in at.info)

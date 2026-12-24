@@ -7,7 +7,7 @@ COLORS = {"contempt": (170, 60, 150), "angry": (0, 0, 220), "disgust": (0, 140, 
           "neutral": (200, 200, 200), "sad": (220, 120, 0), "surprise": (255, 180, 0)}
 
 
-def draw(frame: np.ndarray, readings, overlays=None) -> np.ndarray:
+def draw(frame: np.ndarray, readings, overlays=None, show_va: bool = True) -> np.ndarray:
     """overlays: optional OverlayManager; if given, an animation replaces each face's rectangle."""
     out = frame.copy()
     if overlays is not None:
@@ -32,7 +32,7 @@ def draw(frame: np.ndarray, readings, overlays=None) -> np.ndarray:
         cv2.putText(out, txt, (x + 4, max(y - 6, 16)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 0, 0), 1, cv2.LINE_AA)
         for i, p in enumerate(r.probs):  # mini probability bars under the box
             cv2.rectangle(out, (x, y + h + 4 + i * 6), (x + int(60 * p), y + h + 8 + i * 6), COLORS[labels[i]], -1)
-        if r.valence is not None and r.arousal is not None:
+        if show_va and r.valence is not None and r.arousal is not None:
             draw_va(out, r.box, r.valence, r.arousal, c)
     return out
 

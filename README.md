@@ -59,6 +59,20 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 calibration, weight sensitivity, speed, smoothing) with outputs saved. To re-run it, set `RAFDB_TEST_DIR` to a RAF-DB
 style test folder (subfolders `1`..`7`).
 
+## Dashboard
+
+```bash
+.venv/bin/pip install -e ".[dashboard]"
+.venv/bin/emotion-recognition dashboard          # opens http://127.0.0.1:8501 in your browser
+```
+
+A local Streamlit app for the webcam or an uploaded video: live annotated video (optionally with your overlay GIFs),
+probabilities for the largest face, a timeline of all emotions, and a sidebar readout with the current emotion, valence
+and arousal bars and a valence/arousal map with a short trail. Settings (contempt on/off, fusion method, head-turn
+limit, smoothing, overlays) are in the sidebar. It is bound to `127.0.0.1`, Streamlit usage statistics are switched
+off, and frames are neither saved nor sent anywhere. The camera is read by the process that launched it, so on macOS
+that app needs camera permission. It is meant for local use, not for hosting.
+
 ## Contempt and valence/arousal (live)
 
 Live, image and video modes now report **8 emotions**: the 7 above plus **contempt**, the eighth AffectNet class

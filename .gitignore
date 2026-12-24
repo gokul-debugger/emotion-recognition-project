@@ -7,3 +7,4 @@ weights/
 .DS_Store
 *.log
 overlays/
+.agents/

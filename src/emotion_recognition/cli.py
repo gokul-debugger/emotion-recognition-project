@@ -51,6 +51,7 @@ def main(argv=None) -> int:
     v.add_argument("path"); v.add_argument("-o", "--output", default="output/annotated.mp4"); v.add_argument("--csv", default="output/timeline.csv")
     w = sub.add_parser("webcam", parents=[common], help="live webcam window (press q to quit)")
     w.add_argument("--camera", type=int, default=0)
+    sub.add_parser("dashboard", help="open the local Streamlit dashboard in your browser").add_argument("--port", type=int, default=8501)
     e = sub.add_parser("eval", help="evaluate models and fusions on a RAF-DB style test folder (read-only)")
     e.add_argument("root", help="folder containing 1..7 subfolders"); e.add_argument("--limit", type=int, default=0, help="max images per class (0 = all)")
     e.add_argument("-o", "--output", default="output/eval.json")
@@ -62,6 +63,15 @@ def main(argv=None) -> int:
         save(res, a.output)
         print(f"n={res['n']}\n" + summary_table(res))
         return 0
+
+    if a.cmd == "dashboard":
+        import importlib.util, subprocess
+        if importlib.util.find_spec("streamlit") is None:
+            print('error: Streamlit is not installed. Run: pip install -e ".[dashboard]"', file=sys.stderr)
+            return 2
+        app = Path(__file__).parent / "dashboard" / "app.py"
+        return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), "--server.address", "127.0.0.1",
+                                "--server.port", str(a.port), "--browser.gatherUsageStats", "false"])
 
     an = _analyzer(a)
     ov = _overlays(a)
