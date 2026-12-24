@@ -1,13 +1,17 @@
 """Animated overlays drawn over each face, restarting whenever that face's emotion label changes.
 
-Custom GIFs are loaded from a folder the user supplies (nothing is bundled):
-    <dir>/<emotion>.gif   or   <dir>/<emotion>/*.gif   (first file, sorted)
-    <dir>/default.gif     used for emotions without their own file
+Custom GIFs are loaded from a folder the user supplies (nothing is bundled). A GIF belongs to an emotion if
+    - it sits in a subfolder named after the emotion, or
+    - its file name contains the emotion name or a synonym (e.g. "sad batman.gif", "ugh-clip.gif" -> disgust).
+Several GIFs for one emotion are chosen between at random each time the emotion changes.
+    <dir>/default.gif     used for emotions without any GIF
 Without any files, a built-in procedural cartoon face is used.
 """
 from __future__ import annotations
 
 import math
+import random
+import re
 import time
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
@@ -17,6 +21,15 @@ import numpy as np
 
 from .labels import EMOTIONS
 
+KEYWORDS = {
+    "angry": ["angry", "anger", "mad", "furious", "rage"],
+    "disgust": ["disgust", "gross", "ugh", "eww", "yuck"],
+    "fear": ["fear", "scared", "afraid", "terrified", "frightened"],
+    "happy": ["happy", "happi", "joy", "laugh", "smile"],
+    "neutral": ["neutral", "deadpan", "unimpressed"],
+    "sad": ["sad", "cry", "crying", "lonely"],
+    "surprise": ["surprise", "surprised", "shock", "shocked", "gasp"],
+}
 MAX_SIDE = 400  # custom GIFs are downscaled to this on load to keep compositing cheap
 
 
@@ -104,43 +117,73 @@ def builtin_animation(emotion: str, size: int = 200, n: int = 12) -> Animation:
 class OverlayLibrary:
     def __init__(self, folder: Optional[str] = None):
         self.folder = Path(folder) if folder else None
-        self._cache: Dict[str, Animation] = {}
+        self._cache: Dict[Path, Animation] = {}
+        self._files = self._scan()
 
-    def _find(self, name: str) -> Optional[Path]:
+    def _scan(self) -> Dict[str, List[Path]]:
+        found: Dict[str, List[Path]] = {e: [] for e in EMOTIONS}
+        self.unmatched: List[Path] = []
+        self.default_file: Optional[Path] = None
         if not self.folder or not self.folder.is_dir():
-            return None
-        direct = self.folder / f"{name}.gif"
-        if direct.is_file():
-            return direct
-        sub = self.folder / name
-        if sub.is_dir():
-            gifs = sorted(sub.glob("*.gif"))
-            return gifs[0] if gifs else None
-        return None
+            return found
+        for e in EMOTIONS:
+            sub = self.folder / e
+            if sub.is_dir():
+                found[e] += sorted(sub.glob("*.gif"))
+        for f in sorted(self.folder.glob("*.gif")):
+            stem = f.stem.lower()
+            if stem == "default":
+                self.default_file = f
+                continue
+            words = set(re.findall(r"[a-z]+", stem))
+            hits = [e for e in EMOTIONS if words & set(KEYWORDS[e])]
+            if len(hits) == 1:
+                found[hits[0]].append(f)
+            else:  # no keyword, or ambiguous (matches several emotions): leave unused rather than guess
+                self.unmatched.append(f)
+        return found
 
-    def get(self, emotion: str) -> Animation:
-        if emotion not in self._cache:
-            p = self._find(emotion) or self._find("default")
-            self._cache[emotion] = load_gif(p) if p else builtin_animation(emotion)
-        return self._cache[emotion]
+    def count(self, emotion: str) -> int:
+        files = self._files[emotion] or ([self.default_file] if self.default_file else [])
+        return max(len(files), 1)
+
+    def get(self, emotion: str, variant: int = 0) -> Animation:
+        files = self._files[emotion] or ([self.default_file] if self.default_file else [])
+        if not files:
+            key = Path(f"<builtin:{emotion}>")
+            if key not in self._cache:
+                self._cache[key] = builtin_animation(emotion)
+            return self._cache[key]
+        f = files[variant % len(files)]
+        if f not in self._cache:
+            self._cache[f] = load_gif(f)
+        return self._cache[f]
 
     def custom_emotions(self) -> List[str]:
-        return [e for e in EMOTIONS if self._find(e)]
+        return [e for e in EMOTIONS if self._files[e]]
+
+    def preload(self) -> None:
+        """Decode every GIF now so the first switch during live use does not stutter."""
+        for e in EMOTIONS:
+            for i in range(self.count(e)):
+                self.get(e, i)
 
 
 class OverlayManager:
     """Tracks, per face, which label is showing and when it started, so the animation restarts on each change."""
 
-    def __init__(self, library: Optional[OverlayLibrary] = None, clock: Callable[[], float] = time.monotonic):
+    def __init__(self, library: Optional[OverlayLibrary] = None, clock: Callable[[], float] = time.monotonic,
+                 rng: Optional[random.Random] = None):
         self.library, self.clock = library or OverlayLibrary(), clock
-        self.state: Dict[int, Tuple[str, float]] = {}
+        self.rng = rng or random.Random()
+        self.state: Dict[int, Tuple[str, float, int]] = {}
 
     def frame_for(self, track_id: int, label: str) -> np.ndarray:
         now = self.clock()
         cur = self.state.get(track_id)
         if cur is None or cur[0] != label:
-            self.state[track_id] = cur = (label, now)
-        return self.library.get(label).frame_at((now - cur[1]) * 1000)
+            self.state[track_id] = cur = (label, now, self.rng.randrange(self.library.count(label)))
+        return self.library.get(label, cur[2]).frame_at((now - cur[1]) * 1000)
 
     def prune(self, active_ids) -> None:
         for tid in list(self.state):

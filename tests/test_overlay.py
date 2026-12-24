@@ -24,7 +24,7 @@ def test_library_lookup_order_and_builtin_fallback(tmp_path):
     (tmp_path / "sad").mkdir(); make_gif(tmp_path / "sad" / "z.gif", ((9, 9, 9),)); make_gif(tmp_path / "sad" / "a.gif", ((1, 1, 1),))
     lib = OverlayLibrary(str(tmp_path))
     assert lib.get("happy").frames[0][0, 0, 2] == 255            # own file (red, BGRA)
-    assert lib.get("sad").frames[0][0, 0, 0] == 1                 # subfolder, first sorted
+    assert lib.get("sad", 0).frames[0][0, 0, 0] == 1 and lib.get("sad", 1).frames[0][0, 0, 0] == 9  # subfolder, sorted
     assert lib.get("angry").frames[0][0, 0, 1] == 255             # default.gif
     assert set(lib.custom_emotions()) == {"happy", "sad"}
     none = OverlayLibrary(str(tmp_path / "missing"))
@@ -35,7 +35,8 @@ def test_manager_restarts_animation_only_when_label_changes():
     t = [0.0]
     a = Animation([np.full((4, 4, 4), 1, np.uint8), np.full((4, 4, 4), 2, np.uint8)], [100, 100])
     class Lib:
-        def get(self, e): return a
+        def count(self, e): return 1
+        def get(self, e, v=0): return a
     m = OverlayManager(Lib(), clock=lambda: t[0])
     assert m.frame_for(1, "happy")[0, 0, 0] == 1
     t[0] = 0.15; assert m.frame_for(1, "happy")[0, 0, 0] == 2     # same label keeps playing
@@ -60,3 +61,24 @@ def test_builtin_animation_is_animated_and_transparent_outside_face():
     a = builtin_animation("happy")
     assert len(a.frames) > 1 and not np.array_equal(a.frames[0], a.frames[3])
     assert a.frames[0][0, 0, 3] == 0
+
+
+def test_filename_keywords_synonyms_and_unmatched(tmp_path):
+    for n in ["sad batman.gif", "surprised batman.gif", "ugh-batman.gif", "neutral batmann.gif", "maybe neutral ?.gif",
+              "confused batman.gif", "warden-minecraft.gif", "happy but sad.gif"]:
+        make_gif(tmp_path / n)
+    lib = OverlayLibrary(str(tmp_path))
+    assert lib.count("neutral") == 2 and lib.count("sad") == 1 and lib.count("disgust") == 1 and lib.count("surprise") == 1
+    assert lib.custom_emotions() == ["disgust", "neutral", "sad", "surprise"]
+    assert sorted(f.name for f in lib.unmatched) == ["confused batman.gif", "happy but sad.gif", "warden-minecraft.gif"]
+    lib.preload()
+
+
+def test_manager_picks_among_variants_when_label_changes(tmp_path):
+    make_gif(tmp_path / "neutral a.gif", ((1, 1, 1),)); make_gif(tmp_path / "neutral b.gif", ((2, 2, 2),))
+    import random
+    m = OverlayManager(OverlayLibrary(str(tmp_path)), rng=random.Random(0))
+    seen = set()
+    for i in range(20):
+        m.state.clear(); seen.add(int(m.frame_for(0, "neutral")[0, 0, 0]))
+    assert seen == {1, 2}

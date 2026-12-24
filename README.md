@@ -63,15 +63,12 @@ style test folder (subfolders `1`..`7`).
 
 `--overlays` replaces each face's box with an animation that restarts every time that face's emotion label changes
 (works for `image`, `video` and `webcam`). No artwork is bundled. Without any files it draws a built-in cartoon face.
-To use your own GIFs, put them in an `overlays/` folder (Git-ignored), named by emotion:
-
-```
-overlays/angry.gif  disgust.gif  fear.gif  happy.gif  neutral.gif  sad.gif  surprise.gif
-overlays/default.gif        # optional, used for any emotion without its own file
-```
-
-A subfolder per emotion (`overlays/happy/*.gif`) also works; the first file in sorted order is used. Only use GIFs you
-own or are licensed to use. GIFs with transparent backgrounds look best.
+To use your own GIFs, put them in an `overlays/` folder (Git-ignored). A GIF is assigned to an emotion when its file
+name contains the emotion name or a synonym (for example `sad clip.gif`, `surprised.gif`, `ugh-clip.gif` for disgust),
+or when it sits in a subfolder named after the emotion (`overlays/happy/*.gif`). If several GIFs match one emotion, one
+is picked at random each time the emotion changes. `overlays/default.gif` is used for emotions with none, and the
+built-in cartoon for the rest. Files that match no emotion (or several) are listed at start-up and left unused.
+Only use GIFs you own or are licensed to use. GIFs with transparent backgrounds look best.
 
 ```bash
 .venv/bin/emotion-recognition webcam --overlays

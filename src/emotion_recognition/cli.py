@@ -17,7 +17,13 @@ def _overlays(a):
     if getattr(a, "overlays", None) is None:
         return None
     from .overlay import OverlayLibrary, OverlayManager
-    return OverlayManager(OverlayLibrary(a.overlays))
+    lib = OverlayLibrary(a.overlays)
+    lib.preload()
+    for e in lib.custom_emotions():
+        print(f"overlay {e}: {lib.count(e)} gif(s)", file=sys.stderr)
+    if lib.unmatched:
+        print("overlay: not matched to any emotion (rename to include one): " + ", ".join(f.name for f in lib.unmatched), file=sys.stderr)
+    return OverlayManager(lib)
 
 
 def _analyzer(a) -> EmotionAnalyzer:
