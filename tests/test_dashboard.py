@@ -113,7 +113,7 @@ def test_dashboard_app_renders_and_runs_a_loop_with_fakes(monkeypatch):
 
 
 def test_colour_helpers_html():
-    from emotion_recognition.dashboard.core import (CSS, chips_html, gradient_bar_html, hero_html, prob_bars_html)
+    from emotion_recognition.dashboard.core import CSS, chips_html, gradient_bar_html, hero_html, prob_bars_html
     h = hero_html("happy", 0.88, "held, face turned")
     assert "happy" in h and "88% confident" in h and "held, face turned" in h and hex_color("happy") in h and "😄" in h
     assert "No face" in hero_html(None)
@@ -131,6 +131,7 @@ def test_colour_helpers_html():
 
 def test_dashboard_launcher_exits_quietly_on_ctrl_c(monkeypatch, capsys):
     import subprocess
+
     from emotion_recognition import cli
     seen = {}
     def fake_call(cmd, *a, **k):
@@ -190,6 +191,7 @@ def test_batman_flag_enables_overlays_in_the_cli(monkeypatch, tmp_path):
 
 def test_dashboard_batman_flag_is_passed_to_streamlit(monkeypatch):
     import subprocess
+
     from emotion_recognition import cli
     seen = {}
     monkeypatch.setattr(subprocess, "call", lambda cmd, *a, **k: seen.setdefault("cmd", cmd) and 0)

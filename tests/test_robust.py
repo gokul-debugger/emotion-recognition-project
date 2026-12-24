@@ -1,8 +1,8 @@
 import numpy as np
 
 from emotion_recognition import EMOTIONS, EmotionAnalyzer, FaceTracker
-from emotion_recognition.labels import LABELS8
 from emotion_recognition.detect import Face, enhance_for_detection
+from emotion_recognition.labels import LABELS8
 
 
 def lm(nose_dx=0.0, roll=0.0):

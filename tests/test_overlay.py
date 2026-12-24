@@ -1,10 +1,8 @@
 import numpy as np
-import pytest
 from PIL import Image
 
 from emotion_recognition.labels import EMOTIONS
-from emotion_recognition.overlay import (Animation, OverlayLibrary, OverlayManager, builtin_animation,
-                                         composite, load_gif)
+from emotion_recognition.overlay import Animation, OverlayLibrary, OverlayManager, builtin_animation, composite, load_gif
 
 
 def make_gif(path, colours=((255, 0, 0), (0, 0, 255)), size=(40, 30), duration=100):
@@ -79,6 +77,6 @@ def test_manager_picks_among_variants_when_label_changes(tmp_path):
     import random
     m = OverlayManager(OverlayLibrary(str(tmp_path)), rng=random.Random(0))
     seen = set()
-    for i in range(20):
+    for _ in range(20):
         m.state.clear(); seen.add(int(m.frame_for(0, "neutral")[0, 0, 0]))
     assert seen == {1, 2}

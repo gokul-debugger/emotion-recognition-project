@@ -63,7 +63,6 @@ def test_tracker_identity_and_expiry():
 def test_smoothing_suppresses_single_frame_flicker_but_follows_real_change():
     t = FaceTracker(alpha=0.4, switch_margin=0.08)
     box = (0, 0, 40, 40)
-    tid = None
     for _ in range(6):
         ids = t.associate([box]); tr = t.update(box, ids[0], onehot(3))
     ids = t.associate([box]); tr = t.update(box, ids[0], onehot(5))   # one-frame glitch

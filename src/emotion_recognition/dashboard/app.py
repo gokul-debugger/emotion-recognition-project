@@ -8,13 +8,24 @@ import tempfile
 import time
 from collections import deque
 
-import cv2
 import pandas as pd
 import streamlit as st
 
-from emotion_recognition.dashboard.core import (AROUSAL_GRADIENT, BATMAN_CSS, CSS, VALENCE_GRADIENT, FrameSource, History, chips_html,
-                                                 gradient_bar_html, hero_html, hex_color, prob_bars_html, process_frame,
-                                                 render_va_map)
+from emotion_recognition.dashboard.core import (
+    AROUSAL_GRADIENT,
+    BATMAN_CSS,
+    CSS,
+    VALENCE_GRADIENT,
+    FrameSource,
+    History,
+    chips_html,
+    gradient_bar_html,
+    hero_html,
+    hex_color,
+    prob_bars_html,
+    process_frame,
+    render_va_map,
+)
 from emotion_recognition.detect import make_detector
 from emotion_recognition.overlay import OverlayLibrary, OverlayManager
 from emotion_recognition.pipeline import EmotionAnalyzer

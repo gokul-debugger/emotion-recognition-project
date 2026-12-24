@@ -3,13 +3,31 @@ name = "emotion-recognition-project"
 version = "0.1.0"
 description = "Face emotion recognition that fuses several pretrained models with face tracking and temporal smoothing."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
+authors = [{ name = "Gokul Krishna" }]
+keywords = ["emotion-recognition", "computer-vision", "face", "onnx", "opencv", "streamlit"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+]
 dependencies = ["numpy", "opencv-python", "emotiefflib", "pillow"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "ruff"]
 dashboard = ["streamlit"]
+
+[project.urls]
+Homepage = "https://github.com/gokul-debugger/emotion-recognition-project"
+Issues = "https://github.com/gokul-debugger/emotion-recognition-project/issues"
+Changelog = "https://github.com/gokul-debugger/emotion-recognition-project/blob/main/CHANGELOG.md"
 
 [project.scripts]
 emotion-recognition = "emotion_recognition.cli:main"
@@ -24,3 +42,14 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 160
+target-version = "py310"
+src = ["src", "tests"]
+extend-exclude = ["notebooks"]  # the notebook keeps its saved outputs untouched
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+# Compact one-line statements, lambdas and short geometry names (l, t, r, b) are used deliberately in places.
+ignore = ["E701", "E702", "E731", "E741", "B905"]

@@ -8,7 +8,6 @@ from pathlib import Path
 import cv2
 
 from .evaluate import evaluate, save, summary_table
-from .labels import EMOTIONS
 from .pipeline import EmotionAnalyzer
 from .viz import draw
 
@@ -40,7 +39,8 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--overlays", nargs="?", const="overlays", default=None, metavar="DIR",
-                        help="draw an animation over each face that restarts on every emotion change; optional folder of your own GIFs (default ./overlays, else built-in cartoon)")
+                        help="draw an animation over each face that restarts on every emotion change; "
+                             "optional folder of your own GIFs (default ./overlays, else built-in cartoon)")
     common.add_argument("--batman", action="store_true",
                         help="Batman mode: turn the overlays on and use your own Batman GIFs from ./overlays (none are bundled)")
     common.add_argument("--max-yaw", type=float, default=0.45,
@@ -72,7 +72,8 @@ def main(argv=None) -> int:
         return 0
 
     if a.cmd == "dashboard":
-        import importlib.util, subprocess
+        import importlib.util
+        import subprocess
         if importlib.util.find_spec("streamlit") is None:
             print('error: Streamlit is not installed. Run: pip install -e ".[dashboard]"', file=sys.stderr)
             return 2
