@@ -19,9 +19,10 @@ from typing import Callable, Dict, List, Optional, Tuple
 import cv2
 import numpy as np
 
-from .labels import EMOTIONS
+from .labels import LABELS8
 
 KEYWORDS = {
+    "contempt": ["contempt", "smirk", "scorn", "disdain", "sneer", "smug"],
     "angry": ["angry", "anger", "mad", "furious", "rage"],
     "disgust": ["disgust", "gross", "ugh", "eww", "yuck"],
     "fear": ["fear", "scared", "afraid", "terrified", "frightened"],
@@ -68,7 +69,7 @@ def load_gif(path) -> Animation:
 
 
 _STYLE = {  # face colour (BGR) per emotion for the built-in cartoon
-    "angry": (60, 60, 230), "disgust": (80, 190, 110), "fear": (230, 170, 90), "happy": (60, 215, 255),
+    "contempt": (190, 110, 170), "angry": (60, 60, 230), "disgust": (80, 190, 110), "fear": (230, 170, 90), "happy": (60, 215, 255),
     "neutral": (190, 190, 190), "sad": (210, 140, 80), "surprise": (80, 180, 255),
 }
 
@@ -95,6 +96,12 @@ def builtin_animation(emotion: str, size: int = 200, n: int = 12) -> Animation:
         elif emotion == "sad":
             cv2.ellipse(img, mouth, (int(r * 0.35), int(r * 0.25)), 0, 200, 340, k, 5, cv2.LINE_AA)
             cv2.circle(img, (c[0] + ex, c[1] - ey + er + 6 + (i * 3) % 14), 5, (255, 200, 120, 255), -1, cv2.LINE_AA)
+        elif emotion == "contempt":  # smirk: one mouth corner up, one brow raised, eyes half closed
+            cv2.line(img, (mouth[0] - 28, mouth[1] + 6), (mouth[0] + 10, mouth[1] + 6), k, 5, cv2.LINE_AA)
+            cv2.line(img, (mouth[0] + 10, mouth[1] + 6), (mouth[0] + 30, mouth[1] - 8), k, 5, cv2.LINE_AA)
+            cv2.line(img, (c[0] + ex - 14, c[1] - ey - er - 14), (c[0] + ex + 14, c[1] - ey - er - 20), k, 5, cv2.LINE_AA)
+            for sx in (-1, 1):
+                cv2.rectangle(img, (c[0] + sx * ex - er - 2, c[1] - ey - er - 1), (c[0] + sx * ex + er + 2, c[1] - ey - 1), col, -1)
         elif emotion == "surprise":
             cv2.ellipse(img, mouth, (int(r * 0.16), int(r * 0.22)), 0, 0, 360, k, -1, cv2.LINE_AA)
         elif emotion in ("angry", "disgust", "fear"):
@@ -121,12 +128,12 @@ class OverlayLibrary:
         self._files = self._scan()
 
     def _scan(self) -> Dict[str, List[Path]]:
-        found: Dict[str, List[Path]] = {e: [] for e in EMOTIONS}
+        found: Dict[str, List[Path]] = {e: [] for e in LABELS8}
         self.unmatched: List[Path] = []
         self.default_file: Optional[Path] = None
         if not self.folder or not self.folder.is_dir():
             return found
-        for e in EMOTIONS:
+        for e in LABELS8:
             sub = self.folder / e
             if sub.is_dir():
                 found[e] += sorted(sub.glob("*.gif"))
@@ -136,7 +143,7 @@ class OverlayLibrary:
                 self.default_file = f
                 continue
             words = set(re.findall(r"[a-z]+", stem))
-            hits = [e for e in EMOTIONS if words & set(KEYWORDS[e])]
+            hits = [e for e in LABELS8 if words & set(KEYWORDS[e])]
             if len(hits) == 1:
                 found[hits[0]].append(f)
             else:  # no keyword, or ambiguous (matches several emotions): leave unused rather than guess
@@ -160,11 +167,11 @@ class OverlayLibrary:
         return self._cache[f]
 
     def custom_emotions(self) -> List[str]:
-        return [e for e in EMOTIONS if self._files[e]]
+        return [e for e in LABELS8 if self._files[e]]
 
     def preload(self) -> None:
         """Decode every GIF now so the first switch during live use does not stutter."""
-        for e in EMOTIONS:
+        for e in LABELS8:
             for i in range(self.count(e)):
                 self.get(e, i)
 

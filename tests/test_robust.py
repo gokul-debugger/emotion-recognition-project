@@ -1,6 +1,7 @@
 import numpy as np
 
-from emotion_recognition import EmotionAnalyzer, FaceTracker
+from emotion_recognition import EMOTIONS, EmotionAnalyzer, FaceTracker
+from emotion_recognition.labels import LABELS8
 from emotion_recognition.detect import Face, enhance_for_detection
 
 
@@ -48,8 +49,9 @@ def test_touch_moves_track_without_changing_emotion():
 class FakeBackend:
     name = "fake"; has_va = False
     def __init__(self): self.calls = 0
-    def predict(self, faces):
-        self.calls += len(faces); return np.tile(np.eye(7)[3] * 0.9 + 0.1 / 7, (len(faces), 1)), None
+    def predict(self, faces, contempt=False):
+        self.calls += len(faces); n = 8 if contempt else 7; i = (LABELS8 if contempt else EMOTIONS).index("happy")
+        return np.tile(np.eye(n)[i] * 0.9 + 0.1 / n, (len(faces), 1)), None
 
 
 class FakeDetector:

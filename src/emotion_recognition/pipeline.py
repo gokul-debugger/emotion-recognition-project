@@ -7,7 +7,7 @@ import numpy as np
 
 from .detect import Box, Face, make_detector, pad_box
 from .fusion import FusionResult, fuse
-from .labels import EMOTIONS
+from .labels import EMOTIONS, LABELS8
 from .models import DEFAULT_MODELS, Backend
 from .track import FaceTracker
 
@@ -28,23 +28,26 @@ class FaceReading:
 class EmotionAnalyzer:
     def __init__(self, models: Sequence[str] = DEFAULT_MODELS, detector=None, method: str = "geometric",
                  weights: Optional[Sequence[float]] = None, tracker: Optional[FaceTracker] = None,
-                 backends: Optional[List] = None, max_yaw: float = 0.45):
+                 backends: Optional[List] = None, max_yaw: float = 0.45,
+                 include_contempt: bool = True):
         self.backends = backends if backends is not None else [Backend(m) for m in models]
         self.detector = detector or make_detector()
         self.method, self.weights, self.max_yaw = method, weights, max_yaw
-        self.tracker = tracker or FaceTracker()
+        self.include_contempt = include_contempt
+        self.labels = list(LABELS8 if include_contempt else EMOTIONS)
+        self.tracker = tracker or FaceTracker(labels=self.labels)
 
     def classify_crops(self, crops):
         """Per-crop (FusionResult, valence, arousal), no tracking."""
         per_model, va = [], None
         for b in self.backends:
-            p, v = b.predict(crops)
+            p, v = b.predict(crops, contempt=self.include_contempt)
             per_model.append(p)
             if v is not None:
                 va = v
         out = []
         for i in range(len(crops)):
-            fr = fuse([p[i] for p in per_model], self.weights, self.method)
+            fr = fuse([p[i] for p in per_model], self.weights, self.method, self.labels)
             out.append((fr, None if va is None else float(va[i, 0]), None if va is None else float(va[i, 1])))
         return out
 

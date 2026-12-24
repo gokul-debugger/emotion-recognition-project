@@ -2,6 +2,8 @@
 import numpy as np
 
 EMOTIONS = ["angry", "disgust", "fear", "happy", "neutral", "sad", "surprise"]
+# Live mode can also show contempt (the 8th AffectNet class). Same order as the models' native output.
+LABELS8 = ["angry", "contempt", "disgust", "fear", "happy", "neutral", "sad", "surprise"]
 
 # EmotiEffLib's 8-class AffectNet order.
 MODEL8 = ["Anger", "Contempt", "Disgust", "Fear", "Happiness", "Neutral", "Sadness", "Surprise"]
@@ -13,6 +15,12 @@ CANON_FROM_8 = [MODEL8.index(k) for k in
 
 # RAF-DB folder id -> canonical emotion
 RAFDB = {"1": "surprise", "2": "fear", "3": "disgust", "4": "happy", "5": "sad", "6": "angry", "7": "neutral"}
+
+
+def to_all8(p8: np.ndarray) -> np.ndarray:
+    """(…, 8) AffectNet probabilities renormalised, keeping Contempt (order matches LABELS8)."""
+    p = np.asarray(p8, dtype=np.float64)
+    return p / np.clip(p.sum(axis=-1, keepdims=True), 1e-12, None)
 
 
 def to_canonical(p8: np.ndarray) -> np.ndarray:

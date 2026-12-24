@@ -40,9 +40,10 @@ class FaceTracker:
     """
 
     def __init__(self, iou_threshold: float = 0.25, max_missing: int = 30,
-                 alpha: float = 0.4, switch_margin: float = 0.08):
+                 alpha: float = 0.4, switch_margin: float = 0.08, labels=EMOTIONS):
         self.iou_threshold, self.max_missing = iou_threshold, max_missing
         self.alpha, self.switch_margin = alpha, switch_margin
+        self.labels = list(labels)
         self.tracks: Dict[int, Track] = {}
         self._next = 0
 
@@ -92,7 +93,7 @@ class FaceTracker:
             track_id = self._next
             self._next += 1
             t = Track(track_id, tuple(box), probs.copy(), None if va is None else np.asarray(va, float))
-            t.label = EMOTIONS[int(np.argmax(probs))]
+            t.label = self.labels[int(np.argmax(probs))]
             self.tracks[track_id] = t
         else:
             t = self.tracks[track_id]
@@ -102,7 +103,7 @@ class FaceTracker:
                 v = np.asarray(va, float)
                 t.va = v if t.va is None else (1 - self.alpha) * t.va + self.alpha * v
             best = int(np.argmax(t.probs))
-            if EMOTIONS[best] != t.label and t.probs[best] - t.probs[EMOTIONS.index(t.label)] > self.switch_margin:
-                t.label = EMOTIONS[best]
+            if self.labels[best] != t.label and t.probs[best] - t.probs[self.labels.index(t.label)] > self.switch_margin:
+                t.label = self.labels[best]
         t.history.append(t.label)
         return t

@@ -28,7 +28,8 @@ def _overlays(a):
 
 def _analyzer(a) -> EmotionAnalyzer:
     from .detect import make_detector
-    return EmotionAnalyzer(detector=make_detector(getattr(a, "yunet", None)), method=a.method, max_yaw=a.max_yaw)
+    return EmotionAnalyzer(detector=make_detector(getattr(a, "yunet", None)), method=a.method, max_yaw=a.max_yaw,
+                           include_contempt=not a.no_contempt)
 
 
 def main(argv=None) -> int:
@@ -39,6 +40,7 @@ def main(argv=None) -> int:
                         help="draw an animation over each face that restarts on every emotion change; optional folder of your own GIFs (default ./overlays, else built-in cartoon)")
     common.add_argument("--max-yaw", type=float, default=0.45,
                         help="faces turned more than this (nose offset in eye-distances; ~0 frontal) are not classified")
+    common.add_argument("--no-contempt", action="store_true", help="show the 7 RAF-DB emotions only (drop contempt)")
     common.add_argument("--method", choices=["geometric", "mean"], default="geometric")
     common.add_argument("--yunet", help="path to the YuNet .onnx face detector (default: ./weights/face_detection_yunet_2023mar.onnx)")
 
@@ -71,7 +73,7 @@ def main(argv=None) -> int:
         for r in rs:
             if r.label is None:
                 print("face turned away; not classified"); continue
-            top = sorted(zip(EMOTIONS, r.probs), key=lambda t: -t[1])[:3]
+            top = sorted(zip(an.labels, r.probs), key=lambda t: -t[1])[:3]
             va = "" if r.valence is None else f"  valence={r.valence:+.2f} arousal={r.arousal:+.2f}"
             print(f"{r.label}  agreement={'-' if r.raw is None else format(r.raw.agreement, '.2f')}  " + ", ".join(f"{k} {v:.2f}" for k, v in top) + va)
         if not rs:
@@ -91,7 +93,7 @@ def main(argv=None) -> int:
         wr = cv2.VideoWriter(a.output, cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
         with open(a.csv, "w", newline="") as fh:
             cw = csv.writer(fh)
-            cw.writerow(["frame", "time_s", "track", "label", *EMOTIONS, "valence", "arousal"])
+            cw.writerow(["frame", "time_s", "track", "label", *an.labels, "valence", "arousal"])
             n = 0
             while True:
                 ok, f = cap.read()

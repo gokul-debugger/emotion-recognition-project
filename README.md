@@ -59,6 +59,19 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 calibration, weight sensitivity, speed, smoothing) with outputs saved. To re-run it, set `RAFDB_TEST_DIR` to a RAF-DB
 style test folder (subfolders `1`..`7`).
 
+## Contempt and valence/arousal (live)
+
+Live, image and video modes now report **8 emotions**: the 7 above plus **contempt**, the eighth AffectNet class
+(`--no-contempt` turns it off). Each face also gets a small **valence/arousal map**: the horizontal axis runs from
+negative to positive valence, the vertical axis from calm to intense, with the smoothed values printed beneath
+(`V +0.35 A -0.10`). They come from the multi-task model only, are roughly in [-1, 1], and are clipped for display.
+The video CSV and the `image` command also print them.
+
+Caveats: RAF-DB has no contempt class, so contempt and the valence/arousal values are **not evaluated** here, and the
+RAF-DB results below remain 7-class. Contempt is a subtle, ambiguous expression that models usually recognise poorly,
+so treat it as a rough guess. Overlay GIFs can also be named for contempt (`contempt`, `smirk`, `smug`, ...); without
+one it uses `default.gif` or the built-in smirking cartoon.
+
 ## Robustness for live use
 
 - **Detection:** YuNet runs on a downscaled frame; if it finds nothing it retries once on a brightness-corrected copy
