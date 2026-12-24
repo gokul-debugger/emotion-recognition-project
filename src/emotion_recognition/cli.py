@@ -14,10 +14,13 @@ from .viz import draw
 
 
 def _overlays(a):
-    if getattr(a, "overlays", None) is None:
+    folder = getattr(a, "overlays", None)
+    if folder is None and getattr(a, "batman", False):
+        folder = "overlays"  # Batman mode always uses the animated overlays
+    if folder is None:
         return None
     from .overlay import OverlayLibrary, OverlayManager
-    lib = OverlayLibrary(a.overlays)
+    lib = OverlayLibrary(folder)
     lib.preload()
     for e in lib.custom_emotions():
         print(f"overlay {e}: {lib.count(e)} gif(s)", file=sys.stderr)
@@ -38,6 +41,8 @@ def main(argv=None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--overlays", nargs="?", const="overlays", default=None, metavar="DIR",
                         help="draw an animation over each face that restarts on every emotion change; optional folder of your own GIFs (default ./overlays, else built-in cartoon)")
+    common.add_argument("--batman", action="store_true",
+                        help="Batman mode: turn the overlays on and use your own Batman GIFs from ./overlays (none are bundled)")
     common.add_argument("--max-yaw", type=float, default=0.45,
                         help="faces turned more than this (nose offset in eye-distances; ~0 frontal) are not classified")
     common.add_argument("--no-contempt", action="store_true", help="show the 7 RAF-DB emotions only (drop contempt)")
@@ -51,7 +56,9 @@ def main(argv=None) -> int:
     v.add_argument("path"); v.add_argument("-o", "--output", default="output/annotated.mp4"); v.add_argument("--csv", default="output/timeline.csv")
     w = sub.add_parser("webcam", parents=[common], help="live webcam window (press q to quit)")
     w.add_argument("--camera", type=int, default=0)
-    sub.add_parser("dashboard", help="open the local Streamlit dashboard in your browser").add_argument("--port", type=int, default=8501)
+    d = sub.add_parser("dashboard", help="open the local Streamlit dashboard in your browser")
+    d.add_argument("--port", type=int, default=8501)
+    d.add_argument("--batman", action="store_true", help="start with Batman mode switched on")
     e = sub.add_parser("eval", help="evaluate models and fusions on a RAF-DB style test folder (read-only)")
     e.add_argument("root", help="folder containing 1..7 subfolders"); e.add_argument("--limit", type=int, default=0, help="max images per class (0 = all)")
     e.add_argument("-o", "--output", default="output/eval.json")
@@ -73,7 +80,8 @@ def main(argv=None) -> int:
         app = Path(__file__).parent / "dashboard" / "app.py"
         try:
             return subprocess.call([sys.executable, "-m", "streamlit", "run", str(app), "--server.address", "127.0.0.1",
-                                    "--server.port", str(a.port), "--browser.gatherUsageStats", "false", *THEME_FLAGS])
+                                    "--server.port", str(a.port), "--browser.gatherUsageStats", "false", *THEME_FLAGS,
+                                    *(["--", "--batman"] if a.batman else [])])
         except KeyboardInterrupt:  # Ctrl+C is the normal way to stop the dashboard
             print("\nDashboard stopped.", file=sys.stderr)
             return 130

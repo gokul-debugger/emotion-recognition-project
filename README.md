@@ -74,6 +74,20 @@ limit, smoothing, overlays) are in the sidebar. It is bound to `127.0.0.1`, Stre
 off, and frames are neither saved nor sent anywhere. The camera is read by the process that launched it, so on macOS
 that app needs camera permission. It is meant for local use, not for hosting.
 
+## Batman mode
+
+```bash
+.venv/bin/emotion-recognition webcam --batman
+.venv/bin/emotion-recognition dashboard --batman     # or flip the "Batman mode" switch in the sidebar
+```
+
+A fun preset: it turns the animated overlays on, so the box on each face is replaced by a GIF that restarts on every
+emotion change, and (in the dashboard) switches to a black-and-yellow look. **No GIFs are bundled.** Put your own in
+`./overlays/` with the emotion in the file name (for example `happy batman.gif`), as described under overlays above;
+an emotion without a matching GIF falls back to a built-in cartoon face. The `overlays/` folder is Git-ignored so
+third-party artwork is never committed. This is a personal, unofficial theme and is not affiliated with or endorsed by
+any rights holder.
+
 ## Contempt and valence/arousal (live)
 
 Live, image and video modes now report **8 emotions**: the 7 above plus **contempt**, the eighth AffectNet class

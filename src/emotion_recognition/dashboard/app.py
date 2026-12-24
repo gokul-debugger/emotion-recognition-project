@@ -3,6 +3,7 @@
 Runs entirely on this computer: the camera is read by this process, frames are never saved or sent anywhere.
 """
 import os
+import sys
 import tempfile
 import time
 from collections import deque
@@ -11,7 +12,7 @@ import cv2
 import pandas as pd
 import streamlit as st
 
-from emotion_recognition.dashboard.core import (AROUSAL_GRADIENT, CSS, VALENCE_GRADIENT, FrameSource, History, chips_html,
+from emotion_recognition.dashboard.core import (AROUSAL_GRADIENT, BATMAN_CSS, CSS, VALENCE_GRADIENT, FrameSource, History, chips_html,
                                                  gradient_bar_html, hero_html, hex_color, prob_bars_html, process_frame,
                                                  render_va_map)
 from emotion_recognition.detect import make_detector
@@ -31,8 +32,14 @@ def load_analyzer(contempt: bool, method: str, max_yaw: float) -> EmotionAnalyze
 
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
-    st.markdown('<div class="title">🎭 Emotion recognition</div>', unsafe_allow_html=True)
+    title_ph = st.empty()
     run = st.toggle("Run", value=False, help="Starts the camera (or the video) and the live analysis.")
+    batman = st.toggle("🦇 Batman mode", value="--batman" in sys.argv[1:],
+                       help="Turns the animated overlays on and uses a black-and-yellow look. Uses your own GIFs from the overlay "
+                            "folder; none are bundled.")
+    title_ph.markdown(f'<div class="title">{"🦇" if batman else "🎭"} Emotion recognition</div>', unsafe_allow_html=True)
+    if batman:
+        st.markdown(BATMAN_CSS, unsafe_allow_html=True)
     source = st.radio("Source", ["Webcam", "Video file"], horizontal=True)
     cam_index = st.number_input("Camera index", 0, 9, 0) if source == "Webcam" else 0
     upload = st.file_uploader("Video file", type=["mp4", "mov", "avi", "mkv"]) if source == "Video file" else None
@@ -41,7 +48,7 @@ with st.sidebar:
         method = st.selectbox("Fusion", ["geometric", "mean"])
         max_yaw = st.slider("Ignore faces turned beyond", 0.2, 1.0, 0.45, 0.05, help="Head-turn estimate; ~0 is frontal.")
         alpha = st.slider("Smoothing responsiveness", 0.1, 1.0, 0.4, 0.05, help="Higher reacts faster but flickers more.")
-        use_overlays = st.checkbox("Animated overlays", False)
+        use_overlays = st.checkbox("Animated overlays", False) or batman
         overlay_dir = st.text_input("Overlay folder", "overlays", disabled=not use_overlays)
         face_va = st.checkbox("Valence/arousal map on the face", True)
     st.divider()

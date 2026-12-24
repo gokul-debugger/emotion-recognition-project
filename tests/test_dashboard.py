@@ -141,3 +141,60 @@ def test_dashboard_launcher_exits_quietly_on_ctrl_c(monkeypatch, capsys):
     assert "--server.address" in cmd and cmd[cmd.index("--server.address") + 1] == "127.0.0.1"   # local only
     assert cmd[cmd.index("--browser.gatherUsageStats") + 1] == "false" and "8123" in cmd
     assert "Dashboard stopped." in capsys.readouterr().err
+
+
+def test_batman_mode_toggle_changes_look_and_turns_overlays_on(monkeypatch):
+    streamlit_testing = pytest.importorskip("streamlit.testing.v1")
+    import emotion_recognition.dashboard.core as core
+    import emotion_recognition.detect as detect
+    import emotion_recognition.pipeline as pipeline
+
+    class FakeSource:
+        def __init__(self, camera=None, path=None): self.ok = True
+        def read(self): return None
+        def release(self): pass
+
+    class FakeEA:
+        labels = LABELS8
+        def __init__(self, **kw): self.tracker = None
+        def analyze_frame(self, frame): return []
+
+    monkeypatch.setattr(core, "FrameSource", FakeSource)
+    monkeypatch.setattr(pipeline, "EmotionAnalyzer", FakeEA)
+    monkeypatch.setattr(detect, "make_detector", lambda *a, **k: object())
+    app = str(Path(core.__file__).with_name("app.py"))
+    at = streamlit_testing.AppTest.from_file(app, default_timeout=60).run()
+    side = " ".join(m.value for m in at.sidebar.markdown)
+    assert "🎭" in side and "#f5c518" not in side                      # off by default: normal look
+    toggles = {t.label: t for t in at.sidebar.toggle}
+    assert "🦇 Batman mode" in toggles
+    toggles["🦇 Batman mode"].set_value(True).run()
+    assert not at.exception
+    side = " ".join(m.value for m in at.sidebar.markdown)
+    assert "🦇 Emotion recognition" in side and "#f5c518" in side       # themed title and black-and-yellow CSS
+    overlay_box = [c for c in at.sidebar.checkbox if c.label == "Animated overlays"][0]
+    assert overlay_box.value is False                                   # the box itself is untouched, the mode forces overlays on
+
+
+def test_batman_flag_enables_overlays_in_the_cli(monkeypatch, tmp_path):
+    from emotion_recognition import cli
+    (tmp_path / "overlays").mkdir()
+    (tmp_path / "overlays" / "happy batman.gif").write_bytes(b"")      # matched by name; never decoded in this test
+    monkeypatch.chdir(tmp_path)
+    ns = type("A", (), {"overlays": None, "batman": True})()
+    monkeypatch.setattr("emotion_recognition.overlay.OverlayLibrary.preload", lambda self: None)
+    mgr = cli._overlays(ns)
+    assert mgr is not None and mgr.library.count("happy") == 1
+    assert cli._overlays(type("A", (), {"overlays": None, "batman": False})()) is None   # without the flag: no overlays
+
+
+def test_dashboard_batman_flag_is_passed_to_streamlit(monkeypatch):
+    import subprocess
+    from emotion_recognition import cli
+    seen = {}
+    monkeypatch.setattr(subprocess, "call", lambda cmd, *a, **k: seen.setdefault("cmd", cmd) and 0)
+    assert cli.main(["dashboard", "--batman"]) == 0
+    assert seen["cmd"][-2:] == ["--", "--batman"]
+    seen.clear()
+    cli.main(["dashboard"])
+    assert "--batman" not in seen["cmd"]

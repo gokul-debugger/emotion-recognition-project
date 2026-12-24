@@ -138,6 +138,17 @@ CSS = """
 """
 
 
+BATMAN_CSS = """
+<style>
+.stApp{background:radial-gradient(circle at 75% 0%,#2a2a30,#09090b 62%)!important}
+[data-testid="stSidebar"]{background:#101013!important;border-right:2px solid #f5c518}
+.title{background:linear-gradient(90deg,#f5c518,#fff3b0,#f5c518)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+.hero{background:linear-gradient(135deg,#141416,#2b2b30 55%,#f5c518)!important;border:1px solid #f5c518}
+.chip{background:linear-gradient(135deg,#17171a,#34343a)!important;border:1px solid #f5c518;color:#f5c518!important}
+</style>
+"""
+
+
 def _darken(hex_color_: str, k: float = 0.55) -> str:
     r, g, b = (int(hex_color_[i:i + 2], 16) for i in (1, 3, 5))
     return f"#{int(r * k):02x}{int(g * k):02x}{int(b * k):02x}"
