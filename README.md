@@ -1,0 +1,91 @@
+# emotion-recognition-project
+
+Face emotion recognition that **fuses several pretrained models** and adds the parts a bare classifier
+lacks: face detection, tracking across frames, temporal smoothing, and a reproducible evaluation harness.
+
+## What is original here, and what is reused
+
+Written for this project: probability fusion (arithmetic and geometric, weighted, with agreement and entropy
+measures), the IoU face tracker, EMA smoothing with label hysteresis, the evaluation metrics and RAF-DB
+harness, drawing, CLI and tests.
+
+Reused, not trained or modified here:
+
+| Component | Source | License |
+|---|---|---|
+| Emotion models `enet_b0_8_best_vgaf`, `enet_b2_8`, `mbf_va_mtl` (AffectNet-trained) and the ONNX runner | [EmotiEffLib / HSEmotion](https://github.com/sb-ai-lab/EmotiEffLib), installed from PyPI | Apache-2.0 code |
+| Face detector `face_detection_yunet_2023mar.onnx` | [OpenCV Zoo](https://github.com/opencv/opencv_zoo) | MIT (model), Apache-2.0 (repo) |
+| OpenCV, NumPy, ONNX Runtime | PyPI | permissive |
+
+Weight files are not stored in Git. EmotiEffLib downloads the emotion models to `~/.emotiefflib` on first use;
+place the YuNet file in `weights/`.
+
+**Data caveat:** the emotion models were trained on AffectNet and related datasets, whose terms are for research and
+non-commercial use. The code license does not change that. Check the dataset terms before any commercial use.
+
+## Pipeline
+
+frame → YuNet detector → padded face crops → 3 models → 7-class probabilities each (Contempt dropped and renormalised)
+→ fusion (geometric mean by default) → IoU tracker → EMA smoothing + label hysteresis → label, probabilities,
+valence/arousal (from the multi-task model), model agreement.
+
+## Results (RAF-DB test split, 3,068 images, no training or tuning on it)
+
+| system | accuracy | macro F1 | mean class recall |
+|---|---|---|---|
+| enet_b0_8_best_vgaf | 0.723 | 0.592 | 0.665 |
+| enet_b2_8 | 0.729 | 0.605 | 0.668 |
+| mbf_va_mtl | 0.718 | 0.590 | 0.670 |
+| fusion (mean) | 0.747 | 0.618 | 0.690 |
+| **fusion (geometric)** | **0.750** | **0.621** | **0.695** |
+
+Fusion beats the best single model by about 2 points of accuracy. This is a zero-shot test of AffectNet-trained models
+on a different dataset, so it is not comparable to models fine-tuned on RAF-DB or to published RAF-DB state of the art.
+Results come from one run; no confidence intervals were computed.
+
+## Usage
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+.venv/bin/emotion-recognition image photo.jpg -o out.png          # detect, classify, annotate
+.venv/bin/emotion-recognition image face_crop.jpg --aligned       # already-cropped face
+.venv/bin/emotion-recognition video clip.mp4                      # annotated video + per-frame CSV
+.venv/bin/emotion-recognition webcam                              # live, press q
+.venv/bin/emotion-recognition eval <folder with 1..7 subfolders>  # read-only evaluation
+.venv/bin/pytest
+```
+
+`notebooks/analysis.ipynb` is the full analysis (class balance, per-class results, confusion matrix, agreement,
+calibration, weight sensitivity, speed, smoothing) with outputs saved. To re-run it, set `RAFDB_TEST_DIR` to a RAF-DB
+style test folder (subfolders `1`..`7`).
+
+## Dataset
+
+Evaluation uses the RAF-DB test split (3,068 aligned face images, 7 classes; `happy` is 39% of it, `fear` 2.4%).
+RAF-DB is obtained separately from its authors under their terms and is **not** included here; the notebook does not
+display or store any dataset image. Per-class F1 and the confusion matrix are in the notebook because overall accuracy
+is dominated by the `happy` class.
+
+## Project structure
+
+```
+src/emotion_recognition/   detect.py (YuNet) · models.py · fusion.py · track.py (tracking + smoothing)
+                           pipeline.py · evaluate.py · viz.py · cli.py
+notebooks/analysis.ipynb   executed analysis with figures
+tests/                     unit tests for fusion, tracking, smoothing, metrics, end-to-end
+weights/                   YuNet detector file (not in Git)
+```
+
+## Future work
+
+Fine-tune the fusion on a held-out validation split, test on real webcam and video footage, and add a per-face
+uncertainty display driven by model agreement.
+
+## Limitations
+
+- Detection and tracking were tested only on a synthetic composite (a face pasted onto a plain background); the
+  webcam and video modes have not been exercised on real footage.
+- Static expression models see one frame at a time and read posed or exaggerated expressions best.
+  Labels describe facial configuration, not inner emotional state.
+- Contempt is dropped to match the 7-class RAF-DB label set.
+- Not validated for any clinical, hiring, surveillance or other high-stakes use.

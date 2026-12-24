@@ -1,0 +1,25 @@
+[project]
+name = "emotion-recognition-project"
+version = "0.1.0"
+description = "Face emotion recognition that fuses several pretrained models with face tracking and temporal smoothing."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = ["numpy", "opencv-python", "emotiefflib"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+emotion-recognition = "emotion_recognition.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
