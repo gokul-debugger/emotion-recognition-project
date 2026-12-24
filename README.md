@@ -3,6 +3,13 @@
 Face emotion recognition that **fuses several pretrained models** and adds the parts a bare classifier
 lacks: face detection, tracking across frames, temporal smoothing, and a reproducible evaluation harness.
 
+<p align="center">
+  <img src="docs/batman-mode.gif" alt="Batman mode demo: built-in cartoon faces change with each emotion over a night-city backdrop" width="640">
+</p>
+
+<p align="center"><sub>Batman mode, drawn by this project's own code with its built-in cartoon faces on synthetic video.
+Not a real detection and no one's face. You can swap in your own GIFs, see below.</sub></p>
+
 ## What is original here, and what is reused
 
 Written for this project: probability fusion (arithmetic and geometric, weighted, with agreement and entropy
@@ -87,6 +94,12 @@ emotion change, and (in the dashboard) switches to a black-and-yellow look. **No
 an emotion without a matching GIF falls back to a built-in cartoon face. The `overlays/` folder is Git-ignored so
 third-party artwork is never committed. This is a personal, unofficial theme and is not affiliated with or endorsed by
 any rights holder.
+
+<p align="center">
+  <img src="docs/dashboard-batman.jpg" alt="The dashboard in Batman mode: black-and-yellow theme, emotion card, gradient valence and arousal bars, probability bars, chips and a colour timeline" width="820">
+</p>
+
+<p align="center"><sub>The dashboard in Batman mode, shown with synthetic stand-in video and the built-in cartoon face.</sub></p>
 
 ## Contempt and valence/arousal (live)
 
